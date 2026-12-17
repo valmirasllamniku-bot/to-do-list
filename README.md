@@ -1,6 +1,16 @@
 # Ditari
 
-Aplikacion për lista detyrash me ndërfaqe në shqip. Përdor Node.js (pa paketa shtesë), HTML, CSS, JavaScript dhe SQLite.
+Aplikacion personal për organizimin e detyrave, me ndërfaqe në shqip dhe llogari për secilin përdorues. Përdor Node.js (pa paketa shtesë), HTML, CSS, JavaScript dhe SQLite.
+
+## Veçoritë
+
+- Regjistrim dhe kyçje me fjalëkalime të ruajtura në formë të sigurt.
+- Shtim, ndryshim, përfundim dhe fshirje e detyrave.
+- Afat, përshkrim, kategori dhe nivel prioriteti për secilën detyrë.
+- Panel me numrin e detyrave aktive, afateve të kaluara dhe detyrave të përfunduara.
+- Kërkim, filtrim sipas statusit dhe kategorisë, si dhe renditje sipas afatit, prioritetit ose datës së krijimit.
+- Eksportim i detyrave në CSV për raportim ose hapje në Excel.
+- Pamje e përshtatshme për telefon dhe kompjuter; të dhënat ruhen në SQLite.
 
 ## Nisja
 

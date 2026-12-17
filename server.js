@@ -51,6 +51,12 @@ async function loadDatabase() {
       expiresAt INTEGER NOT NULL
     );
   `);
+  const taskColumns = sqlite.prepare('PRAGMA table_info(tasks)').all().map(column => column.name);
+  if (!taskColumns.includes('dueTime')) sqlite.exec("ALTER TABLE tasks ADD COLUMN dueTime TEXT NOT NULL DEFAULT '09:00'");
+  if (!taskColumns.includes('dependsOn')) sqlite.exec('ALTER TABLE tasks ADD COLUMN dependsOn TEXT');
+  if (!taskColumns.includes('completedAt')) sqlite.exec('ALTER TABLE tasks ADD COLUMN completedAt TEXT');
+  // Existing completed items predate the completion timestamp field; count them in the current weekly challenge.
+  sqlite.exec("UPDATE tasks SET completedAt = datetime('now') WHERE completed = 1 AND completedAt IS NULL");
 
   const userCount = sqlite.prepare('SELECT COUNT(*) AS count FROM users').get().count;
   const taskCount = sqlite.prepare('SELECT COUNT(*) AS count FROM tasks').get().count;
@@ -68,7 +74,7 @@ async function loadDatabase() {
   }
   database = {
     users: sqlite.prepare('SELECT id, name, email, passwordHash, salt, createdAt, expiresAt FROM users').all(),
-    tasks: sqlite.prepare('SELECT id, userId, title, "desc" AS desc, dueDate, category, priority, completed, createdAt FROM tasks').all()
+    tasks: sqlite.prepare('SELECT id, userId, title, "desc" AS desc, dueDate, dueTime, dependsOn, category, priority, completed, completedAt, createdAt FROM tasks').all()
       .map(task => ({ ...task, completed: Boolean(task.completed) }))
   };
   const now = Date.now();
@@ -83,9 +89,9 @@ async function saveDatabase() {
   try {
     sqlite.exec('DELETE FROM tasks; DELETE FROM users;');
     const insertUser = sqlite.prepare('INSERT INTO users (id, name, email, passwordHash, salt, createdAt, expiresAt) VALUES (?, ?, ?, ?, ?, ?, ?)');
-    const insertTask = sqlite.prepare('INSERT INTO tasks (id, userId, title, "desc", dueDate, category, priority, completed, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const insertTask = sqlite.prepare('INSERT INTO tasks (id, userId, title, "desc", dueDate, dueTime, dependsOn, category, priority, completed, completedAt, createdAt) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
     for (const user of database.users) insertUser.run(user.id, user.name, user.email, user.passwordHash, user.salt, user.createdAt, user.expiresAt || 0);
-    for (const task of database.tasks) insertTask.run(task.id, task.userId, task.title, task.desc || '', task.dueDate, task.category, task.priority, task.completed ? 1 : 0, task.createdAt || new Date().toISOString());
+    for (const task of database.tasks) insertTask.run(task.id, task.userId, task.title, task.desc || '', task.dueDate, task.dueTime || '09:00', task.dependsOn || null, task.category, task.priority, task.completed ? 1 : 0, task.completedAt || null, task.createdAt || new Date().toISOString());
     sqlite.exec('COMMIT');
   } catch (error) {
     sqlite.exec('ROLLBACK');
@@ -228,6 +234,15 @@ function validateTask(input, partial = false) {
     if (typeof input.dueDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(input.dueDate) || Number.isNaN(Date.parse(`${input.dueDate}T00:00:00Z`))) return null;
     result.dueDate = input.dueDate;
   }
+  if (input.dueTime !== undefined || !partial) {
+    const dueTime = input.dueTime ?? '09:00';
+    if (typeof dueTime !== 'string' || !/^([01]\d|2[0-3]):[0-5]\d$/.test(dueTime)) return null;
+    result.dueTime = dueTime;
+  }
+  if (input.dependsOn !== undefined || !partial) {
+    if (input.dependsOn !== null && input.dependsOn !== '' && typeof input.dependsOn !== 'string') return null;
+    result.dependsOn = input.dependsOn || null;
+  }
   if (input.category !== undefined || !partial) {
     if (!categories.includes(input.category)) return null;
     result.category = input.category;
@@ -239,6 +254,7 @@ function validateTask(input, partial = false) {
   if (input.completed !== undefined) {
     if (typeof input.completed !== 'boolean') return null;
     result.completed = input.completed;
+    result.completedAt = input.completed ? (typeof input.completedAt === 'string' ? input.completedAt : new Date().toISOString()) : null;
   }
   return result;
 }

@@ -20,6 +20,10 @@ async function api(url, data) {
     method: 'POST', credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data)
   });
+  const contentType = response.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error('Serveri i aplikacionit nuk po përgjigjet. Ndale Live Server-in, hape folderin e projektit dhe nise me npm start. Pastaj hape http://localhost:3000.');
+  }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || 'Kërkesa nuk u krye. Provo përsëri.');
   return result;
