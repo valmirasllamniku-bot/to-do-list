@@ -9,7 +9,6 @@ Aplikacion personal për organizimin e detyrave, me ndërfaqe në shqip dhe llog
 - Afat, përshkrim, kategori dhe nivel prioriteti për secilën detyrë.
 - Panel me numrin e detyrave aktive, afateve të kaluara dhe detyrave të përfunduara.
 - Kërkim, filtrim sipas statusit dhe kategorisë, si dhe renditje sipas afatit, prioritetit ose datës së krijimit.
-- Eksportim i detyrave në CSV për raportim ose hapje në Excel.
 - Pamje e përshtatshme për telefon dhe kompjuter; të dhënat ruhen në SQLite.
 
 ## Nisja

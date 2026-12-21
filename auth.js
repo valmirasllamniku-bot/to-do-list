@@ -1,6 +1,8 @@
+// Shkurtesë për të gjetur elementet e formularit në faqe.
 const $ = selector => document.querySelector(selector);
 let mode = 'login';
 
+// Ndërron pamjen mes kyçjes dhe regjistrimit dhe përditëson fushat përkatëse.
 function setMode(nextMode) {
   mode = nextMode;
   const signup = mode === 'signup';
@@ -15,6 +17,7 @@ function setMode(nextMode) {
   $('#error').textContent = '';
 }
 
+// Dërgon të dhënat e formularit te API-ja dhe kontrollon përgjigjen e serverit.
 async function api(url, data) {
   const response = await fetch(url, {
     method: 'POST', credentials: 'same-origin',
@@ -29,12 +32,14 @@ async function api(url, data) {
   return result;
 }
 
+// Nëse përdoruesi është ende i kyçur, kalohet direkt te dashboard-i.
 fetch('/api/me', { credentials: 'same-origin' }).then(response => {
   if (response.ok) window.location.replace('index.html');
 }).catch(() => {});
 
 $('#login-tab').addEventListener('click', () => setMode('login'));
 $('#signup-tab').addEventListener('click', () => setMode('signup'));
+// Dërgon formularin te regjistrimi ose kyçja dhe shfaq gabimet në faqe.
 $('#auth-form').addEventListener('submit', async event => {
   event.preventDefault();
   $('#error').textContent = '';

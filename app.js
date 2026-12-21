@@ -1,3 +1,4 @@
+// Shkurtesë për të gjetur elemente HTML sipas selector-it CSS.
 const $ = selector => document.querySelector(selector);
 let currentUser = null;
 let tasks = [];
@@ -10,6 +11,7 @@ let recommendedTaskId = '';
 const taskForm = $('#task-form');
 const taskList = $('#task-list');
 
+// Dërgon kërkesa te serveri dhe kthen JSON-in; trajton edhe gabimet e sesionit.
 async function api(url, options = {}) {
   const response = await fetch(url, {
     ...options,
@@ -35,6 +37,7 @@ function showMessage(message = '') {
 function escapeHtml(value = '') {
   return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
 }
+// Filtron, rendit dhe paraqet detyrat; përditëson statistikat dhe panelet.
 function renderTasks() {
   const query = $('#search-input').value.trim().toLocaleLowerCase('sq');
   const status = $('#filter-status').value;
@@ -79,6 +82,7 @@ function renderTasks() {
   }).join('');
   renderPlanner();
 }
+// Përditëson ekranin, numëruesin dhe unazën vizuale të Pomodoro-s.
 function paintFocus() {
   const minutes=String(Math.floor(focusRemaining/60)).padStart(2,'0');
   const seconds=String(focusRemaining%60).padStart(2,'0');
@@ -92,6 +96,7 @@ function paintFocus() {
   $('#focus-ring').style.strokeDashoffset=490.1*(1-focusRemaining/(focusMode==='focus'?1500:300));
   document.title=`${minutes}:${seconds} · Ditari`;
 }
+// Nis ose pauzon kohëmatësin; fokusi 25 minuta pasohet nga pushimi 5 minuta.
 function startFocus(){
   if(focusTimer){clearInterval(focusTimer);focusTimer=null;paintFocus();return;}
   focusTimer=setInterval(()=>{
@@ -100,7 +105,9 @@ function startFocus(){
     else paintFocus();
   },1000);paintFocus();
 }
+// Ndalon intervalin dhe rikthen seancën në gjendjen fillestare 25:00.
 function resetFocus(){clearInterval(focusTimer);focusTimer=null;focusMode='focus';focusRemaining=1500;paintFocus();}
+// Llogarit sfidën javore, ditët aktive dhe zinxhirin e përfundimeve.
 function renderMotivation() {
   const now=new Date(); now.setHours(0,0,0,0);
   const monday=new Date(now); monday.setDate(now.getDate()-((now.getDay()+6)%7));
@@ -121,6 +128,7 @@ function renderMotivation() {
   const labels=['H','M','M','E','P','S','D'];
   $('#streak-days').innerHTML=labels.map((label,index)=>{const day=new Date(monday);day.setDate(monday.getDate()+index);return `<span class="${doneDays.has(dayKey(day))?'active':''}">${label}</span>`;}).join('');
 }
+// Ndërton kalendarin javor, tri afatet e ardhshme dhe grafikun e ngarkesës.
 function renderPlanner() {
   const today = new Date(); today.setHours(0,0,0,0);
   const monday = new Date(today); monday.setDate(today.getDate() - ((today.getDay() + 6) % 7) + weekOffset * 7);
@@ -152,12 +160,14 @@ function refreshDependencies(editingId='') {
   select.innerHTML='<option value="">Pa varësi</option>'+tasks.filter(task=>task.id!==editingId&&!task.completed).map(task=>`<option value="${escapeHtml(task.id)}">${escapeHtml(task.title)}</option>`).join('');
   if(tasks.some(task=>task.id===selected))select.value=selected;
 }
+// Merr detyrat e llogarisë nga API-ja dhe rifreskon ndërfaqen.
 async function loadTasks() {
   const result = await api('/api/tasks');
   tasks = result.tasks;
   renderTasks();
 }
 
+// Formulari krijon detyrë të re ose dërgon ndryshimet e detyrës ekzistuese.
 taskForm.addEventListener('submit', async event => {
   event.preventDefault();
   showMessage();
@@ -181,6 +191,7 @@ taskForm.addEventListener('submit', async event => {
   } catch (error) { showMessage(error.message); }
 });
 
+// Trajton ndryshimin, përfundimin dhe fshirjen nga lista e detyrave.
 taskList.addEventListener('click', async event => {
   const button = event.target.closest('[data-action]');
   if (!button) return;
@@ -227,6 +238,7 @@ $('#filter-status').addEventListener('change', renderTasks);
 $('#filter-category').addEventListener('change', renderTasks);
 $('#sort-by').addEventListener('change', renderTasks);
 $('#week-prev').addEventListener('click',()=>{weekOffset--;renderPlanner();});
+// Sugjeron një detyrë aktive duke peshuar afatin dhe prioritetin.
 $('#choose-task-btn').addEventListener('click',()=>{
   const active=tasks.filter(task=>!task.completed);
   const message=$('#pick-message');
@@ -252,16 +264,6 @@ $('#week-today').addEventListener('click',()=>{weekOffset=0;renderPlanner();});
 $('#focus-start').addEventListener('click',startFocus);
 $('#focus-reset').addEventListener('click',resetFocus);
 $('#week-grid').addEventListener('click',event=>{const day=event.target.closest('[data-date]');if(day){$('#task-date').value=day.dataset.date;$('#task-title').focus();document.querySelector('.task-form').scrollIntoView({behavior:'smooth',block:'center'});}});
-$('#export-btn').addEventListener('click', () => {
-  const quote = value => `"${String(value ?? '').replaceAll('"', '""')}"`;
-  const rows = [['Titulli', 'Përshkrimi', 'Afati', 'Kategoria', 'Prioriteti', 'Statusi'], ...tasks.map(task => [task.title, task.desc, task.dueDate, task.category, { high: 'I lartë', medium: 'Mesatar', low: 'I ulët' }[task.priority], task.completed ? 'Përfunduar' : 'Aktive'])];
-  const csv = '\uFEFF' + rows.map(row => row.map(quote).join(',')).join('\r\n');
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-  link.download = `ditari-detyrat-${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(link.href);
-});
 $('#logout-btn').addEventListener('click', async () => {
   try { await api('/api/logout', { method: 'POST' }); } finally { window.location.replace('auth.html'); }
 });

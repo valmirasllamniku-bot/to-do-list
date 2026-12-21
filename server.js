@@ -1,15 +1,18 @@
+// Modulet e integruara të Node.js për serverin, skedarët, kriptografinë dhe SQLite.
 const http = require('node:http');
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const { promisify } = require('node:util');
 
+// E bën scrypt të përdorshëm me async/await gjatë regjistrimit dhe kyçjes.
 const scrypt = promisify(crypto.scrypt);
 const ROOT = __dirname;
 const DATA_DIR = process.env.DATA_DIR || path.join(ROOT, 'data');
 const DB_FILE = path.join(DATA_DIR, 'database.json');
 const SQLITE_FILE = path.join(DATA_DIR, 'ditari.sqlite');
 const PORT = Number(process.env.PORT) || 3000;
+// Sesionet aktive mbahen në memorie për kërkim të shpejtë; ruhen gjithashtu në SQLite.
 const sessions = new Map();
 const loginAttempts = new Map();
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
@@ -17,6 +20,7 @@ const MAX_BODY = 32 * 1024;
 let database = { users: [], tasks: [] };
 let sqlite;
 
+// Hap databazën, krijon tabelat dhe përshtat kolonat për versionet e reja.
 async function loadDatabase() {
   await fs.mkdir(DATA_DIR, { recursive: true });
   const { DatabaseSync } = require('node:sqlite');
@@ -83,6 +87,7 @@ async function loadDatabase() {
     sessions.set(session.tokenHash, { userId: session.userId, expiresAt: session.expiresAt });
   }
 }
+// Ruajtja kryhet brenda transaksionit; në gabim bëhet rollback.
 async function saveDatabase() {
   if (!sqlite) return;
   sqlite.exec('BEGIN IMMEDIATE');
@@ -98,15 +103,18 @@ async function saveDatabase() {
     throw error;
   }
 }
+// Kthen përgjigje JSON me statusin dhe header-at e dhënë.
 function send(res, status, payload, headers = {}) {
   const body = payload === null ? '' : JSON.stringify(payload);
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   res.end(body);
 }
+// Vendos atributet e sigurisë dhe kohën e jetës së cookie-së së sesionit.
 function cookieOptions(maxAge) {
   const secure = process.env.NODE_ENV === 'production' ? '; Secure' : '';
   return `HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
 }
+// Lexon cookie-n, verifikon hash-in e token-it dhe kthen përdoruesin e sesionit.
 function getUser(req) {
   const pair = (req.headers.cookie || '').split(';').map(item => item.trim()).find(item => item.startsWith('ditari_session='));
   if (!pair) return null;
@@ -122,6 +130,7 @@ function getUser(req) {
   }
   return { user: session, tokenHash };
 }
+// Lexon JSON-in e kërkesës dhe kufizon madhësinë për të shmangur kërkesa të tepërta.
 async function readJson(req) {
   let raw = '';
   for await (const chunk of req) {
@@ -135,6 +144,7 @@ function validText(value, max) { return typeof value === 'string' && value.trim(
 function publicUser(user) { return { id: user.id, name: user.name, email: user.email }; }
 function taskForOwner(task, userId) { return task.userId === userId; }
 
+// Router-i kryesor i API-së: regjistrim, kyçje, sesione dhe veprime me detyrat.
 async function handleApi(req, res, url) {
   if (req.method === 'POST' && (url.pathname === '/api/register' || url.pathname === '/api/login')) {
     const ip = req.socket.remoteAddress || 'local';
@@ -218,6 +228,7 @@ async function handleApi(req, res, url) {
   }
   return false;
 }
+// Kontrollon fushat e detyrës si në krijim ashtu edhe në ndryshim të pjesshëm.
 function validateTask(input, partial = false) {
   const categories = ['Punë', 'Shkollë', 'Personale'];
   const priorities = ['high', 'medium', 'low'];
@@ -260,6 +271,7 @@ function validateTask(input, partial = false) {
 }
 
 const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
+// Serveri i pranon kërkesat, i drejton te API-ja ose shërben faqet HTML/JS.
 const server = http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'same-origin');
@@ -288,6 +300,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+// Fillimisht hapet databaza; vetëm pastaj serveri fillon të dëgjojë në port.
 loadDatabase().then(() => server.listen(PORT, process.env.HOST || '127.0.0.1', () => {
   console.log(`Ditari po punon në portin ${PORT}.`);
 })).catch(error => {
